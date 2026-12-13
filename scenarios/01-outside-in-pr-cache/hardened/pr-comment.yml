@@ -1,0 +1,93 @@
+name: Comment on PR summary
+on:
+  workflow_run:
+    workflows: [PR summary]
+    types: [completed]
+permissions: {}
+
+jobs:
+  comment:
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      pull-requests: write
+    steps:
+      - name: Verify the producer and select its artifact
+        id: provenance
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const run = context.payload.workflow_run;
+            const repo = context.repo;
+            const expectedPath = '.github/workflows/pr-summary.yml';
+            const { data: workflow } = await github.rest.actions.getWorkflow({
+              ...repo, workflow_id: 'pr-summary.yml',
+            });
+            if (run.workflow_id !== workflow.id || workflow.path !== expectedPath ||
+                run.path.split('@')[0] !== expectedPath ||
+                run.repository.id !== context.payload.repository.id ||
+                run.event !== 'pull_request' || run.conclusion !== 'success' ||
+                !Number.isSafeInteger(run.head_repository?.id) || !run.head_branch ||
+                !/^[0-9a-f]{40}$/.test(run.head_sha)) {
+              throw new Error('Unexpected producer workflow or run metadata');
+            }
+
+            const name = `pr-summary-${run.run_attempt}.json`;
+            const { data } = await github.rest.actions.listWorkflowRunArtifacts({
+              ...repo, run_id: run.id, name,
+            });
+            const [artifact] = data.artifacts;
+            if (data.total_count !== 1 || artifact?.name !== name || artifact.expired ||
+                artifact.size_in_bytes < 1 || artifact.size_in_bytes > 1024) {
+              throw new Error('Expected exactly one small summary artifact for this attempt');
+            }
+            core.setOutput('artifact-id', String(artifact.id));
+
+      - name: Download the verified artifact ID without extraction
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ github.event.workflow_run.id }}
+          artifact-ids: ${{ steps.provenance.outputs.artifact-id }}
+          path: ${{ runner.temp }}/pr-summary
+          skip-decompress: true
+
+      - name: Validate JSON and confirm the current PR association
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const fs = require('node:fs/promises');
+            const path = require('node:path');
+            const repo = context.repo;
+            const run = context.payload.workflow_run;
+            const name = `pr-summary-${run.run_attempt}.json`;
+            const file = path.join(process.env.RUNNER_TEMP, 'pr-summary', name);
+            const stat = await fs.lstat(file);
+            if (!stat.isFile() || stat.size < 1 || stat.size > 1024) {
+              throw new Error('Expected a small regular JSON file');
+            }
+            const summary = JSON.parse(await fs.readFile(file, 'utf8'));
+            if (summary === null || typeof summary !== 'object' ||
+                Object.keys(summary).sort().join(',') !== 'headRepoId,headSha,pr,schema' ||
+                summary.schema !== 1 || !Number.isSafeInteger(summary.pr) || summary.pr < 1 ||
+                summary.headRepoId !== run.head_repository.id || summary.headSha !== run.head_sha) {
+              throw new Error('Summary schema or head does not match the producing run');
+            }
+
+            // Fork workflow_run payloads can omit pull_requests. Verify the claim via REST.
+            const { data: pr } = await github.rest.pulls.get({ ...repo, pull_number: summary.pr });
+            if (pr.state !== 'open' || pr.base.repo.id !== run.repository.id ||
+                pr.base.ref !== 'main' || pr.head.repo?.id !== run.head_repository.id ||
+                pr.head.ref !== run.head_branch || pr.head.sha !== run.head_sha ||
+                Date.parse(pr.created_at) > Date.parse(run.created_at) ||
+                (run.pull_requests?.length && !run.pull_requests.some(item => item.number === pr.number))) {
+              throw new Error('Run does not match the current open pull request');
+            }
+
+            await github.rest.issues.createComment({
+              ...repo,
+              issue_number: pr.number,
+              body: `PR summary received for head commit \`${run.head_sha}\`.`,
+            });

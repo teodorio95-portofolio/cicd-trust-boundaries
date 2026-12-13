@@ -1,0 +1,29 @@
+# INERT VULNERABLE FIXTURE — DO NOT COPY TO .github/workflows/
+# Scenario 02 (HashiCorp class): broad static BOT_PAT persisted in .git/config
+# used to push branches, enabling inside-out pivoting into secret-bearing workflows.
+name: Vulnerable Bot PAT Push
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Target branch name
+        required: true
+        type: string
+
+permissions: write-all
+
+jobs:
+  bot-sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout with static bot PAT persisted in .git/config
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          token: ${{ secrets.BOT_PAT }}
+          persist-credentials: true
+
+      - name: Push branch using persisted BOT_PAT
+        run: |
+          git checkout -b "${{ github.event.inputs.branch }}"
+          echo "Simulated bot push (inert fixture)"

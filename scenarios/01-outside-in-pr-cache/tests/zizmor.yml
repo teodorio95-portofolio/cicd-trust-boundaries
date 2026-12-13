@@ -1,0 +1,5 @@
+rules:
+  dangerous-triggers:
+    ignore:
+      # zizmor flags the required workflow_run trigger regardless of its safeguards.
+      - pr-comment.yml:3
