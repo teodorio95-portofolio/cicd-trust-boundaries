@@ -20,8 +20,10 @@ pinned Claude Code CLI version). actionlint: 0 → 0. `make test`: 39 passed.
 
 ## Residual risk / accepted limits
 
-- Secrets are still repo-level until moved into `prod`; the environment only gates
-  environment secrets. After the move, delete the repo-level copies.
+- Secrets were initially still repo-level at PR #6 merge time until moved into `prod`;
+  the environment only gates environment secrets. **Update (`2026-12-13`):** secrets were
+  moved into `prod` and repo-level copies deleted the same day (verified run `49140922797`,
+  see `docs/journal/rollout-2026-12-13.md`).
 - Claude CLI installed from npm without a lockfile (exact version pinned).
 - The Claude steps still receive `CLAUDE_CODE_OAUTH_TOKEN` (needed); they no longer
   see the GitHub write token.

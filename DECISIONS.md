@@ -32,4 +32,5 @@ zizmor auditor-persona findings that only matter with several maintainers
 (`anonymous-definition`, `undocumented-permissions`, `concurrency-limits`) are low
 or informational. The gate runs with `--min-severity medium --no-config --no-ignores`,
 so callers cannot silence findings with their own config or inline ignores.
-`templates/zizmor.yml` stays empty on purpose.
+`templates/zizmor.yml` holds `rules: {}` on purpose: it documents that the baseline
+suppresses nothing. `make lint` uses the same flags as the gate.

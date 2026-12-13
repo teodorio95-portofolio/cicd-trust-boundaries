@@ -1,6 +1,9 @@
 # HARDENED PATTERN — Scenario 02 (narrow GitHub App instead of static BOT_PAT)
 # Mints a short-lived installation token scoped to this repository only, with
 # persist-credentials: false and no shell interpolation of dispatch inputs.
+# Use a dedicated GitHub App installed ONLY on the intended repo(s): the
+# `repositories:` input restricts only this minted token, whereas a compromised
+# job holding BOT_APP_PRIVATE_KEY could mint tokens for the App's other installations.
 name: Hardened Bot Sync (GitHub App)
 
 on:
@@ -40,4 +43,5 @@ jobs:
           TARGET_BRANCH: ${{ inputs.branch }}
           APP_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
+          # Placeholder script path (not present in this fixture repo)
           ./scripts/bot-sync.sh
