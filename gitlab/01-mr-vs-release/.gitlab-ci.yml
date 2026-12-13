@@ -1,0 +1,62 @@
+# Scenario 01 (GitLab CI parity): Untrusted MR vs. Protected Tag Release
+# Mirrors scenarios/01-outside-in-pr-cache/ (TanStack class).
+#
+# Key trust boundaries:
+# - Merge request pipelines run ONLY on unprotected runners, receive NO protected
+#   variables, and use isolated per-MR cache keys (never cache:unprotect: true).
+# - Release job runs ONLY on protected tags on a protected runner, with cache
+#   completely disabled (cache: []), building cleanly from committed lockfiles.
+# - OIDC (id_tokens) removes static secrets but does NOT protect a compromised
+#   job at runtime; code in the job shares the job's privileges.
+
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_TAG && $CI_COMMIT_REF_PROTECTED == "true"'
+
+stages:
+  - test
+  - release
+
+mr_test:
+  stage: test
+  # Replace with a verified immutable image digest in production
+  image: node@sha256:0000000000000000000000000000000000000000000000000000000000000000
+  tags:
+    - untrusted-mr-runner # Non-protected runner; never shares host cache with release runners
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+  cache:
+    # Isolated per-ref cache key; cache:unprotect is intentionally omitted (stays false)
+    key: "mr-${CI_COMMIT_REF_SLUG}"
+    paths:
+      - .npm/
+    policy: pull-push
+  script:
+    - npm ci --cache .npm --prefer-offline
+    - npm test
+  artifacts:
+    # Data-only report; never consumed as executable input by release jobs
+    when: always
+    expire_in: 7 days
+    paths:
+      - reports/test-summary.json
+
+release_publish:
+  stage: release
+  image: node@sha256:0000000000000000000000000000000000000000000000000000000000000000
+  tags:
+    - protected-release-runner # Protected runner: accepts jobs only from protected refs
+  rules:
+    - if: '$CI_COMMIT_TAG && $CI_COMMIT_REF_PROTECTED == "true"'
+  # Disable all cache inheritance so untrusted MR or prior build caches cannot reach release
+  cache: []
+  environment:
+    name: release # Configure as a Protected Environment (GitLab Premium)
+  id_tokens:
+    REGISTRY_OIDC_TOKEN:
+      aud: https://registry.example.invalid
+  script:
+    - npm ci --ignore-scripts
+    - npm run build
+    - ./scripts/publish-release.sh

@@ -1,0 +1,45 @@
+# Scenario 02 (GitLab CI parity): Protected Default-Branch Release
+# Mirrors scenarios/02-inside-out-bot-push/ (HashiCorp class).
+#
+# Key trust boundaries:
+# - Runs ONLY on the protected default branch (CI_COMMIT_REF_PROTECTED == "true");
+#   an unreviewed or bot-pushed feature branch cannot trigger this job or read
+#   protected variables.
+# - Secrets are stored as Protected + Masked CI/CD variables scoped to the
+#   Protected Environment 'release' (GitLab Premium).
+# - Cloud auth uses id_tokens with an explicit audience (aud) bound in the cloud
+#   IAM trust policy to project_path, ref_protected, environment_protected, and aud.
+#   OIDC removes static secrets but does NOT protect a compromised job at runtime.
+# - CI_JOB_TOKEN allowlist: enable "Limit access to this project" in
+#   Settings -> CI/CD -> Job token permissions so only explicitly allowed projects
+#   can authenticate with CI_JOB_TOKEN.
+
+workflow:
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"'
+
+stages:
+  - release
+
+protected_release:
+  stage: release
+  # Replace with a verified immutable image digest in production
+  image: alpine@sha256:0000000000000000000000000000000000000000000000000000000000000000
+  tags:
+    - protected-release-runner # Protected runner: only executes jobs on protected refs
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"'
+  cache: []
+  environment:
+    name: release # Protected Environment (GitLab Premium): restrict allowed deployers
+  id_tokens:
+    CLOUD_OIDC_TOKEN:
+      aud: https://sts.example.invalid
+  variables:
+    # Restrict git fetch depth; do not persist external credentials in .git/config
+    GIT_DEPTH: "1"
+    # Note: RELEASE_SIGNING_KEY is a Protected + Masked CI/CD variable scoped to
+    # environment 'release' in GitLab settings (never hardcoded in YAML).
+  script:
+    - test -n "${CLOUD_OIDC_TOKEN}"
+    - ./scripts/release.sh

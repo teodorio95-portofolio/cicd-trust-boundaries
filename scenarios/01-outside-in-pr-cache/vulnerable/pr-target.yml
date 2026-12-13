@@ -1,0 +1,12 @@
+# Inert lint fixture for the historical privileged PR trigger.
+name: Historical PR trigger
+on: pull_request_target
+permissions: {}
+
+jobs:
+  historical-boundary:
+    if: ${{ false }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 1
+    steps:
+      - run: echo 'Historical trigger boundary'

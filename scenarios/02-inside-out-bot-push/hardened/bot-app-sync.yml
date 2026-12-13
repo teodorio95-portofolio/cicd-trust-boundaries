@@ -1,0 +1,43 @@
+# HARDENED PATTERN — Scenario 02 (narrow GitHub App instead of static BOT_PAT)
+# Mints a short-lived installation token scoped to this repository only, with
+# persist-credentials: false and no shell interpolation of dispatch inputs.
+name: Hardened Bot Sync (GitHub App)
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Target branch name (validated in script)
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  bot-sync:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    environment: release # Protected env: deployment branch 'main' only, required reviewer, no bypass
+    permissions:
+      contents: read # checkout only; push uses narrow GitHub App token
+    steps:
+      - name: Checkout without persisting credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Mint narrow short-lived GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ vars.BOT_APP_ID }}
+          private-key: ${{ secrets.BOT_APP_PRIVATE_KEY }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+
+      - name: Run validated sync script
+        env:
+          TARGET_BRANCH: ${{ inputs.branch }}
+          APP_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          ./scripts/bot-sync.sh

@@ -1,0 +1,8 @@
+# Scenario 02 hardened CODEOWNERS example
+# Protects workflows, scripts invoked by workflows, and CODEOWNERS itself.
+# Pair with ruleset-main.json (require_code_owner_review: true, bypass_actors: []).
+
+/.github/workflows/  @org/security-maintainers
+/scripts/            @org/security-maintainers
+/.github/CODEOWNERS  @org/security-maintainers
+/CODEOWNERS          @org/security-maintainers

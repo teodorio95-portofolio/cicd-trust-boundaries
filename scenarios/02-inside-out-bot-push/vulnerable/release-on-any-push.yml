@@ -1,0 +1,23 @@
+# INERT VULNERABLE FIXTURE — DO NOT COPY TO .github/workflows/
+# Scenario 02 (HashiCorp class): push on ANY branch reaches repo-level secrets
+# with workflow-level write permissions and persisted checkout credentials.
+name: Vulnerable Release on Any Push
+
+on:
+  push: # Any branch push (including a compromised bot branch) triggers this workflow
+
+permissions: write-all
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: "Checkout (default persist-credentials: true)"
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Publish using repo-level secrets on any ref
+        env:
+          SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+          DEPLOY_TOKEN: ${{ secrets.CLOUD_DEPLOY_TOKEN }}
+        run: |
+          echo "Simulated release on ref ${GITHUB_REF} (inert fixture)"

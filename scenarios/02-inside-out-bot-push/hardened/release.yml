@@ -1,0 +1,31 @@
+# HARDENED PATTERN — Scenario 02 (inside-out bot push mitigation)
+# Secrets live ONLY in the protected 'release' environment (deployment branch: main only,
+# required reviewer, no admin bypass). Top-level permissions: {}, minimal job-level perms,
+# persist-credentials: false, and explicit main ref guard.
+name: Hardened Release
+
+on:
+  push:
+    branches:
+      - main
+
+permissions: {}
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    environment: release # Protected env: deployment branch 'main' only, required reviewer, no bypass
+    permissions:
+      contents: read # read-only checkout; no write scope on GITHUB_TOKEN
+    steps:
+      - name: Checkout repository without persisting credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run release with environment-scoped secret
+        env:
+          SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        run: |
+          ./scripts/release.sh

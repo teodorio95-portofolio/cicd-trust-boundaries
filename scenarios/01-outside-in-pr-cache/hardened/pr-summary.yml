@@ -1,0 +1,46 @@
+name: PR summary
+on:
+  pull_request:
+    branches: [main]
+permissions: {}
+
+jobs:
+  summary:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Validate and write PR metadata
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          from pathlib import Path
+
+          event = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_bytes())
+          pr = event['pull_request']
+          summary = {
+              'schema': 1,
+              'pr': pr['number'],
+              'headRepoId': pr['head']['repo']['id'],
+              'headSha': pr['head']['sha'],
+          }
+          for field in ('pr', 'headRepoId'):
+              value = summary[field]
+              if type(value) is not int or not 0 < value <= 2**53 - 1:
+                  raise ValueError(f'Invalid integer field: {field}')
+          if not re.fullmatch(r'[0-9a-f]{40}', summary['headSha']):
+              raise ValueError('Invalid head SHA')
+          attempt = int(os.environ['GITHUB_RUN_ATTEMPT'])
+          path = Path(os.environ['RUNNER_TEMP']) / f'pr-summary-{attempt}.json'
+          path.write_text(json.dumps(summary) + '\n', encoding='utf-8')
+          PY
+
+      - name: Upload single JSON file
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ runner.temp }}/pr-summary-${{ github.run_attempt }}.json
+          archive: false
+          if-no-files-found: error
+          retention-days: 1

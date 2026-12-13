@@ -1,0 +1,33 @@
+name: Egress Block Negative Test
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  egress-block-negative-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read # minimal job-level permission; no checkout or secrets used
+    steps:
+      - name: Harden runner egress (block mode)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          disable-telemetry: true
+          allowed-endpoints: >
+            github.com:443
+
+      - name: Positive control - allowed endpoint is reachable
+        run: curl --fail --silent --show-error --max-time 10 --head https://github.com/ >/dev/null
+
+      - name: Verify outbound request to non-allowed host is blocked
+        run: |
+          if curl --fail --silent --show-error --max-time 10 --head "https://pypi.org/" >/dev/null; then
+            echo "ERROR: egress to pypi.org succeeded despite block policy"
+            exit 1
+          else
+            echo "PASS: egress to pypi.org was blocked as expected"
+          fi
