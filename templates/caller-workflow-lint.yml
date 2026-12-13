@@ -1,10 +1,14 @@
 name: Workflow lint
-on: [pull_request, push]
+on:
+  pull_request:
+    paths: ['.github/workflows/**']
+  push:
+    paths: ['.github/workflows/**']
 
 permissions: {}
 jobs:
   lint:
     permissions:
       contents: read
-    # Replace the zero SHA with the full commit SHA of the reusable workflow.
-    uses: teodorio95-portofolio/cicd-trust-boundaries/.github/workflows/workflow-lint.yml@0000000000000000000000000000000000000000
+    # Reusable zizmor + actionlint gate, pinned by commit SHA.
+    uses: teodorio95-portofolio/cicd-trust-boundaries/.github/workflows/workflow-lint.yml@ba7b37561e05f512dd78e2952864227c8d2a3e9d
