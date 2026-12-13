@@ -32,3 +32,7 @@ gh run view <run-id> --log
 - **Does not stop exfiltration via allowed endpoints:** Any host listed in `allowed-endpoints` (such as `github.com:443` or an allowed package registry/cloud API) remains reachable; an attacker who compromises a job can still exfiltrate data through an allowed endpoint (for example, by posting to a public GitHub Gist or issue if permitted).
 - **Does not replace least-privilege or secret scoping:** Egress filtering is defense-in-depth; once code executes inside a privileged job, it still shares the job's runtime credentials and OIDC tokens against any allowed endpoint.
 - **Step ordering matters:** `step-security/harden-runner` must be the **first** step in the job; any action or script running before it executes without egress filtering.
+
+## Evidence
+
+Run [49145353710](https://github.com/teodorio95-portofolio/cicd-trust-boundaries/actions/runs/49145353710) (2026-12-13): the positive control reached `github.com:443`; the request to `pypi.org` failed with `curl: (7) Failed to connect to pypi.org port 443 after 1 ms`, and the step printed `PASS: egress to pypi.org was blocked as expected`.
