@@ -1,0 +1,10 @@
+name: Workflow lint
+on: [pull_request, push]
+
+permissions: {}
+jobs:
+  lint:
+    permissions:
+      contents: read
+    # Replace the zero SHA with the full commit SHA of the reusable workflow.
+    uses: teodorio95-portofolio/cicd-trust-boundaries/.github/workflows/workflow-lint.yml@0000000000000000000000000000000000000000
