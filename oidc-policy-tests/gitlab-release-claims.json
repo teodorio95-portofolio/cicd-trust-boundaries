@@ -1,0 +1,9 @@
+{
+  "StringEquals": {
+    "aud": "sts.amazonaws.com",
+    "project_path": "teodorio95-portofolio/example-repo",
+    "ref_protected": "true",
+    "environment": "release",
+    "environment_protected": "true"
+  }
+}

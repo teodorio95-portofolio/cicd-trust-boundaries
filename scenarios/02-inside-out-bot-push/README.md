@@ -30,18 +30,18 @@ flowchart LR
 - `vulnerable/release-on-any-push.yml` — inert fixture: triggers on `push` to any branch with `permissions: write-all`, default `persist-credentials: true`, and repo-level secrets.
 - `vulnerable/bot-pat-push.yml` — inert fixture: static `BOT_PAT` persisted in `.git/config`, `permissions: write-all`, and unsafe shell interpolation of `workflow_dispatch` input.
 - `hardened/release.yml` — secrets restricted to protected `release` environment (`main`-only deployment branch, required reviewer, no admin bypass), job-level `if: github.ref == 'refs/heads/main'` guard, top-level `permissions: {}` + minimal job-level `contents: read`, `persist-credentials: false`, SHA-pinned actions.
-- `hardened/bot-app-sync.yml` — replaces static `BOT_PAT` with a narrow short-lived GitHub App token (`actions/create-github-app-token`, pinned by SHA), `persist-credentials: false`, and env-passed dispatch input.
-- `hardened/CODEOWNERS` — requires security maintainer review on `.github/workflows/`, `/scripts/`, and `CODEOWNERS` itself.
+- `hardened/bot-app-sync.yml` — replaces static `BOT_PAT` with a narrow short-lived GitHub App token (`actions/create-github-app-token`, pinned by SHA), `persist-credentials: false`, and env-passed dispatch input (`./scripts/bot-sync.sh` is a placeholder path not included in this fixture repo). Use a **dedicated GitHub App installation** scoped only to the required repo(s): `repositories:` limits only the minted token, while `BOT_APP_PRIVATE_KEY` can mint tokens for any other repository where that App is installed.
+- `hardened/CODEOWNERS` — requires security maintainer review on `.github/workflows/`, `/scripts/`, and `CODEOWNERS` itself (replace `@org/security-maintainers` with a **visible** organization team that has **explicit write access** to the repository).
 - `hardened/ruleset-main.json` — GitHub repository ruleset for `main`: blocks deletion and force-push, requires PR review + Code Owner review + last-push approval, with `bypass_actors: []` (no admin bypass).
 
 ## How to Verify Locally
 
 ```bash
-# Must report medium+ findings on vulnerable fixtures
-uvx zizmor@1.33.1 --offline --min-severity medium scenarios/02-inside-out-bot-push/vulnerable/*.yml
+# Run this scenario's full check (zizmor, actionlint, and ruleset JSON assertions)
+bash scenarios/02-inside-out-bot-push/tests/check.sh
 
-# Must pass clean on hardened workflows
-uvx zizmor@1.33.1 --offline --min-severity medium scenarios/02-inside-out-bot-push/hardened/*.yml
+# Or run all scenario tests from the repository root
+make test
 ```
 
 ## What This Does NOT Protect Against

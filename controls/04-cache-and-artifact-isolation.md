@@ -13,7 +13,7 @@ In the TanStack incident class (May 2026 — outside-in PR/cache leading to OIDC
 
 **Portfolio audit evidence (`2026-12-13`):**
 - No fork-PR execution path into secrets was found across the 20 audited repos (`docs/audit-2026-12-13.md`).
-- `planificator-nunta/ci.yml` had a Medium finding: the release `image` job reused BuildKit `type=gha` cache written by the `smoke` job. (zizmor's `setup-node` `cache-poisoning` alert on that repo was a false positive because the workflow triggered on `pull_request`, not `pull_request_target`.)
+- `planificator-nunta/ci.yml` had a Medium finding: the release `image` job reused BuildKit `type=gha` cache written by the `smoke` job. (The initial audit judged zizmor's `setup-node` `cache-poisoning` flag a false positive because the job triggered on `pull_request`, not `pull_request_target`; the later reusable gate rollout flagged it high because the same workflow publishes on tags, and PR #6 fixed it with `package-manager-cache: false`.)
 - Remediation: removed `cache-from`/`cache-to` from the release image build in `planificator-nunta` PR #5 (`600b69a`), verified by green PR CI and push run `49138821829` publishing the image (`docs/journal/rollout-2026-12-13.md`).
 
 ## GitHub Actions Control

@@ -7,12 +7,17 @@
 #   protected variables.
 # - Secrets are stored as Protected + Masked CI/CD variables scoped to the
 #   Protected Environment 'release' (GitLab Premium).
-# - Cloud auth uses id_tokens with an explicit audience (aud) bound in the cloud
-#   IAM trust policy to project_path, ref_protected, environment_protected, and aud.
+# - Cloud auth uses id_tokens with an explicit audience (aud). In AWS STS for
+#   GitLab.com, bind aud, exact sub, and (where supported) project_id /
+#   ref_protected; AWS STS does not map project_path or environment_protected
+#   as IAM condition keys — configure environment protection separately in GitLab
+#   (see oidc-policy-tests/README.md).
 #   OIDC removes static secrets but does NOT protect a compromised job at runtime.
-# - CI_JOB_TOKEN allowlist: enable "Limit access to this project" in
-#   Settings -> CI/CD -> Job token permissions so only explicitly allowed projects
-#   can authenticate with CI_JOB_TOKEN.
+# - CI_JOB_TOKEN allowlist: under Settings -> CI/CD -> Job token permissions ->
+#   "CI/CD job token allowlist", restrict inbound cross-project access to
+#   explicitly allowed projects/groups. Note that public or internal resources
+#   may remain reachable regardless, and this is an inbound cross-project boundary
+#   (not a per-job permission map like GitHub Actions permissions:).
 
 workflow:
   rules:

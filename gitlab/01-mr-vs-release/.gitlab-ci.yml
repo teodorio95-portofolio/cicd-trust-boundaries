@@ -4,6 +4,14 @@
 # Key trust boundaries:
 # - Merge request pipelines run ONLY on unprotected runners, receive NO protected
 #   variables, and use isolated per-MR cache keys (never cache:unprotect: true).
+#   Preconditions in GitLab settings (since GitLab 18.1): disable "Allow merge
+#   request pipelines to access protected variables and runners" (Settings ->
+#   CI/CD -> Variables) AND register separate unprotected vs. protected runners
+#   (runner tags only select runners; protection is enforced by the runner flag).
+# - A protected tag restricts who can create the tag, but can still point to a
+#   commit outside approved default-branch history. The secret-free
+#   verify_tag_ancestry job checks git merge-base --is-ancestor against the
+#   default branch before release_publish starts with environment/OIDC credentials.
 # - Release job runs ONLY on protected tags on a protected runner, with cache
 #   completely disabled (cache: []), building cleanly from committed lockfiles.
 # - OIDC (id_tokens) removes static secrets but does NOT protect a compromised
@@ -16,6 +24,7 @@ workflow:
 
 stages:
   - test
+  - verify
   - release
 
 mr_test:
@@ -27,8 +36,8 @@ mr_test:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
   cache:
-    # Isolated per-ref cache key; cache:unprotect is intentionally omitted (stays false)
-    key: "mr-${CI_COMMIT_REF_SLUG}"
+    # Isolated per-MR cache key (CI_MERGE_REQUEST_ID); cache:unprotect stays false
+    key: "mr-${CI_MERGE_REQUEST_ID}"
     paths:
       - .npm/
     policy: pull-push
@@ -42,8 +51,29 @@ mr_test:
     paths:
       - reports/test-summary.json
 
+verify_tag_ancestry:
+  stage: verify
+  image:
+    name: alpine/git@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    entrypoint: [""] # image ENTRYPOINT is git; the Docker executor needs a shell
+  tags:
+    - protected-release-runner
+  rules:
+    - if: '$CI_COMMIT_TAG && $CI_COMMIT_REF_PROTECTED == "true"'
+  cache: []
+  variables:
+    GIT_DEPTH: "0"
+  script:
+    # Secret-free gate (no OIDC token or environment secrets; CI_JOB_TOKEN still exists).
+    # Limit: it runs from the tag's own .gitlab-ci.yml; for a strong guarantee load the
+    # release config from a trusted external project. Ensure the protected tag commit is on approved default-branch history
+    - git fetch --no-tags origin "$CI_DEFAULT_BRANCH"
+    - git merge-base --is-ancestor "$CI_COMMIT_SHA" "origin/$CI_DEFAULT_BRANCH"
+
 release_publish:
   stage: release
+  needs:
+    - verify_tag_ancestry
   image: node@sha256:0000000000000000000000000000000000000000000000000000000000000000
   tags:
     - protected-release-runner # Protected runner: accepts jobs only from protected refs

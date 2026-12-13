@@ -12,14 +12,16 @@ help: ## List targets
 
 lint: zizmor actionlint ## Run every workflow check
 
-zizmor: ## Static security audit of workflows and templates (offline)
-	$(ZIZMOR) --offline --min-severity medium --config templates/zizmor.yml .github/workflows templates
+zizmor: ## Static security audit, same flags as the reusable gate
+	$(ZIZMOR) --offline --min-severity medium --no-config --no-ignores --strict-collection .github/workflows/*.yml templates/caller-workflow-lint.yml
 
 actionlint: ## Syntax / type check of workflows
-	actionlint .github/workflows/*.yml
+	actionlint -config-file /dev/null .github/workflows/*.yml templates/caller-workflow-lint.yml
 
-test: ## Assert vulnerable fixtures fail and hardened ones pass, per scenario
+test: ## Scenario fixtures (vulnerable fail, hardened pass) + offline OIDC policy tests
 	@for t in scenarios/*/tests/check.sh; do echo "== $$t"; bash "$$t"; done
+	@echo "== oidc-policy-tests"
+	cd oidc-policy-tests && uv run --no-project --with pytest==8.4.2 python -m pytest -q
 
 precommit: ## Run pre-commit hooks on all files
 	pre-commit run --all-files
