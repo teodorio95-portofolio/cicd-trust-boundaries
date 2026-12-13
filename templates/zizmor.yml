@@ -1,0 +1,2 @@
+# Optional baseline for local audits. All default rules apply without suppressions.
+rules: {}
